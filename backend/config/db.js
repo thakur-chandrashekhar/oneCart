@@ -1,11 +1,35 @@
 import mongoose from "mongoose";
+import { MongoMemoryServer } from "mongodb-memory-server";
+
+let mongoServer;
+
 const connectDb = async () => {
-    try {
-        await mongoose.connect(process.env.MONGODB_URL)
-        console.log("DB connected")
-    } catch (error) {
-        console.log("DB error",)
+    if (mongoose.connection.readyState >= 1) {
+        return;
     }
-    
+    try {
+        const url = process.env.MONGODB_URL;
+        console.log("Connecting to MongoDB database...");
+        await mongoose.connect(url, {
+            serverSelectionTimeoutMS: 2000
+        });
+        console.log("DB connected successfully");
+    } catch (error) {
+        console.warn("⚠️ Failed to connect to MongoDB database. Error:", error.message);
+        if (mongoServer) {
+            console.log("In-memory MongoDB server is already initialized.");
+            return;
+        }
+        console.log("Falling back to local in-memory MongoDB server for development...");
+        try {
+            mongoServer = await MongoMemoryServer.create();
+            const uri = mongoServer.getUri();
+            await mongoose.connect(uri);
+            console.log("✅ In-memory MongoDB connected successfully!");
+        } catch (memError) {
+            console.error("❌ Failed to start in-memory MongoDB:", memError);
+            throw memError;
+        }
+    }
 }
 export default connectDb

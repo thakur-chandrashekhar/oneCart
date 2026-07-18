@@ -2,6 +2,7 @@ import User from "../model/userModel.js";
 import validator from "validator";
 import bcrypt from "bcryptjs";
 import { genToken, genToken1 } from "../config/token.js";
+import { sendOtpEmail, sendWelcomeEmail } from "../config/nodemailer.js";
 
 // 🔥 COMMON COOKIE FUNCTION
 const sendToken = (res, token) => {
@@ -12,6 +13,7 @@ const sendToken = (res, token) => {
     secure: isProd,
     sameSite: isProd ? "none" : "lax",
     maxAge: 7 * 24 * 60 * 60 * 1000,
+    path: "/",
   });
 };
 
@@ -21,11 +23,6 @@ export const registration = async (req, res) => {
     let { name, email, password } = req.body;
     email = email.toLowerCase();
 
-    const existUser = await User.findOne({ email });
-    if (existUser) {
-      return res.status(400).json({ message: "User already exist" });
-    }
-
     if (!validator.isEmail(email)) {
       return res.status(400).json({ message: "Enter valid Email" });
     }
@@ -34,15 +31,39 @@ export const registration = async (req, res) => {
       return res.status(400).json({ message: "Enter Strong Password" });
     }
 
+    const existUser = await User.findOne({ email });
+    if (existUser && existUser.isVerified === true) {
+      return res.status(400).json({ message: "User already exist" });
+    }
+
     const hashPassword = await bcrypt.hash(password, 10);
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otpExpiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes
 
-    const user = await User.create({ name, email, password: hashPassword });
+    let user;
+    if (existUser) {
+      // Update existing unverified user
+      existUser.name = name;
+      existUser.password = hashPassword;
+      existUser.otp = otp;
+      existUser.otpExpiresAt = otpExpiresAt;
+      user = await existUser.save();
+    } else {
+      // Create new unverified user
+      user = await User.create({
+        name,
+        email,
+        password: hashPassword,
+        otp,
+        otpExpiresAt,
+        isVerified: false,
+      });
+    }
 
-    const token = await genToken(user._id);
-    sendToken(res, token);
+    // Send verification OTP Email
+    await sendOtpEmail(email, otp);
 
-    user.password = undefined;
-    return res.status(201).json(user);
+    return res.status(200).json({ success: true, otpSent: true, message: "Verification OTP sent to your email" });
 
   } catch (error) {
     console.log("registration error", error);
@@ -80,6 +101,12 @@ export const login = async (req, res) => {
       return res.status(400).json({ message: "Incorrect password" });
     }
 
+    // Set user as verified (if they successfully log in via credentials)
+    if (!user.isVerified) {
+      user.isVerified = true;
+      await user.save();
+    }
+
     const token = await genToken(user._id);
     sendToken(res, token);
 
@@ -92,6 +119,128 @@ export const login = async (req, res) => {
   }
 };
 
+// ================= LOGIN WITH OTP (PASSWORDLESS) =================
+export const loginWithOtp = async (req, res) => {
+  try {
+    let { email } = req.body;
+    if (email) email = email.toLowerCase();
+
+    if (!email) {
+      return res.status(400).json({ message: "Email is required" });
+    }
+
+    if (!validator.isEmail(email)) {
+      return res.status(400).json({ message: "Invalid Email" });
+    }
+
+    const user = await User.findOne({ email });
+
+    if (!user) {
+      return res.status(404).json({ message: "Email is not registered. Please sign up first." });
+    }
+
+    // Generate 6-digit OTP
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    user.otp = otp;
+    user.otpExpiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes
+    await user.save();
+
+    // Send OTP Email
+    await sendOtpEmail(email, otp);
+
+    return res.status(200).json({ success: true, otpSent: true, message: "OTP sent to your email" });
+
+  } catch (error) {
+    console.log("loginWithOtp error", error);
+    return res.status(500).json({ message: "Login OTP error" });
+  }
+};
+
+// ================= VERIFY OTP =================
+export const verifyOtp = async (req, res) => {
+  try {
+    let { email, otp } = req.body;
+    if (email) email = email.toLowerCase();
+
+    if (!email || !otp) {
+      return res.status(400).json({ message: "Email and OTP are required" });
+    }
+
+    const user = await User.findOne({ email });
+
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    if (!user.otp || !user.otpExpiresAt) {
+      return res.status(400).json({ message: "No active OTP found" });
+    }
+
+    if (new Date() > user.otpExpiresAt) {
+      return res.status(400).json({ message: "OTP has expired" });
+    }
+
+    if (user.otp !== otp) {
+      return res.status(400).json({ message: "Invalid OTP" });
+    }
+
+    const isNewRegistration = !user.isVerified;
+
+    // Clear OTP fields
+    user.otp = null;
+    user.otpExpiresAt = null;
+    user.isVerified = true;
+    await user.save();
+
+    // Log the user in
+    const token = await genToken(user._id);
+    sendToken(res, token);
+
+    if (isNewRegistration) {
+      await sendWelcomeEmail(user.email, user.name);
+    }
+
+    user.password = undefined;
+    return res.status(200).json(user);
+
+  } catch (error) {
+    console.log("verifyOtp error", error);
+    return res.status(500).json({ message: "Verification error" });
+  }
+};
+
+// ================= RESEND OTP =================
+export const resendOtp = async (req, res) => {
+  try {
+    let { email } = req.body;
+    if (email) email = email.toLowerCase();
+
+    if (!email) {
+      return res.status(400).json({ message: "Email is required" });
+    }
+
+    const user = await User.findOne({ email });
+
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    // Generate new 6-digit OTP
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    user.otp = otp;
+    user.otpExpiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes
+    await user.save();
+
+    await sendOtpEmail(email, otp);
+
+    return res.status(200).json({ success: true, message: "OTP resent successfully" });
+
+  } catch (error) {
+    console.log("resendOtp error", error);
+    return res.status(500).json({ message: "Resend OTP error" });
+  }
+};
+
 // ================= LOGOUT =================
 export const logOut = async (req, res) => {
   try {
@@ -101,6 +250,7 @@ export const logOut = async (req, res) => {
       httpOnly: true,
       secure: isProd,
       sameSite: isProd ? "none" : "lax",
+      path: "/",
     });
 
     return res.status(200).json({ message: "Logout successful" });
@@ -123,13 +273,19 @@ export const googleLogin = async (req, res) => {
     email = email.toLowerCase();
 
     let user = await User.findOne({ email });
+    let isNewUser = false;
 
     if (!user) {
-      user = await User.create({ name, email });
+      user = await User.create({ name, email, isVerified: true });
+      isNewUser = true;
     }
 
     const token = await genToken(user._id);
     sendToken(res, token);
+
+    if (isNewUser) {
+      await sendWelcomeEmail(email, name);
+    }
 
     user.password = undefined;
     return res.status(200).json(user);
@@ -156,10 +312,87 @@ export const adminLogin = async (req, res) => {
       return res.status(200).json(token);
     }
 
-    return res.status(400).json({ message: "Invalid credentials" });
+        return res.status(400).json({ message: "Invalid credentials" });
 
   } catch (error) {
     console.log("AdminLogin error", error);
     return res.status(500).json({ message: "Admin login error" });
+  }
+};
+
+// ================= FORGOT PASSWORD =================
+export const forgotPassword = async (req, res) => {
+  try {
+    let { email } = req.body;
+    if (email) email = email.toLowerCase();
+
+    if (!email) {
+      return res.status(400).json({ message: "Email is required" });
+    }
+
+    const user = await User.findOne({ email });
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    // Generate 6-digit OTP
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    user.otp = otp;
+    user.otpExpiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes
+    await user.save();
+
+    // Send Reset OTP Email
+    await sendOtpEmail(email, otp);
+
+    return res.status(200).json({ success: true, message: "Reset OTP sent to email" });
+  } catch (error) {
+    console.log("forgotPassword error", error);
+    return res.status(500).json({ message: "Forgot password error" });
+  }
+};
+
+// ================= RESET PASSWORD =================
+export const resetPassword = async (req, res) => {
+  try {
+    let { email, otp, newPassword } = req.body;
+    if (email) email = email.toLowerCase();
+
+    if (!email || !otp || !newPassword) {
+      return res.status(400).json({ message: "All fields are required" });
+    }
+
+    if (newPassword.length < 8) {
+      return res.status(400).json({ message: "Password must be at least 8 characters long" });
+    }
+
+    const user = await User.findOne({ email });
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    if (!user.otp || !user.otpExpiresAt) {
+      return res.status(400).json({ message: "No active reset request found" });
+    }
+
+    if (new Date() > user.otpExpiresAt) {
+      return res.status(400).json({ message: "OTP has expired" });
+    }
+
+    if (user.otp !== otp) {
+      return res.status(400).json({ message: "Invalid OTP" });
+    }
+
+    // Hash new password and clear OTP
+    const hashPassword = await bcrypt.hash(newPassword, 10);
+    user.password = hashPassword;
+    user.otp = null;
+    user.otpExpiresAt = null;
+    user.isVerified = true;
+    await user.save();
+
+    return res.status(200).json({ success: true, message: "Password reset successfully" });
+  } catch (error) {
+    console.log("resetPassword error", error);
+    return res.status(500).json({ message: "Reset password error" });
   }
 };

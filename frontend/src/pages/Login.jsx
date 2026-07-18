@@ -1,108 +1,464 @@
-import React from 'react'
-import Logo from "../assets/logo.png"
-import { useNavigate } from 'react-router-dom'
-import google from '../assets/google.png'
-import { IoEyeOutline } from "react-icons/io5";
-import { IoEye } from "react-icons/io5";
-import { useState } from 'react';
-import { useContext } from 'react';
-import { authDataContext } from '../context/AuthContext';
-import axios from 'axios';
-import { signInWithPopup } from 'firebase/auth';
-import { auth, provider } from '../../utils/Firebase';
-import { userDataContext } from '../context/UserContext';
-import Loading from '../component/Loading';
+import React, { useState, useEffect, useContext } from "react";
+import Logo from "../assets/logo.png";
+import { useNavigate } from "react-router-dom";
+import google from "../assets/google.png";
+import { IoEyeOutline, IoEye } from "react-icons/io5";
+import { authDataContext } from "../context/AuthContext";
+import axios from "axios";
+import { signInWithPopup } from "firebase/auth";
+import { auth, provider } from "../../utils/Firebase";
+import { userDataContext } from "../context/UserContext";
+import Loading from "../component/Loading";
 import { toast } from "react-hot-toast";
 
 function Login() {
-    let [show,setShow] = useState(false)
-        let [email,setEmail] = useState("")
-        let [password,setPassword] = useState("")
-        let {serverUrl} = useContext(authDataContext)
-        let {getCurrentUser} = useContext(userDataContext)
-        let [loading,setLoading] = useState(false)
+  const [show, setShow] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [otp, setOtp] = useState("");
+  const [mode, setMode] = useState("login"); // 'login' | 'otp-request' | 'otp' | 'forgot' | 'reset'
+  const [timer, setTimer] = useState(0);
+  const [loading, setLoading] = useState(false);
 
-    let navigate = useNavigate()
+  const { serverUrl } = useContext(authDataContext);
+  const { getCurrentUser } = useContext(userDataContext);
+  const navigate = useNavigate();
 
-    const handleLogin = async (e) => {
-        console.log("SERVER URL 👉", serverUrl + "/api/auth/login");
-
-        setLoading(true)
-        e.preventDefault()
-        try {
-            let result = await axios.post(serverUrl + '/api/auth/login',{
-                email,password
-            },{withCredentials:true})
-            console.log(result.data)
-            setLoading(false)
-            getCurrentUser()
-            navigate("/")
-            toast.success("User Login Successful")
-            
-        } catch (error) {
-            console.log(error)
-            toast.error("User Login Failed")
-        }
+  useEffect(() => {
+    let interval = null;
+    if (timer > 0) {
+      interval = setInterval(() => {
+        setTimer((prev) => prev - 1);
+      }, 1000);
     }
-    const googlelogin = async (e) => {
-  e.preventDefault();
-  try {
-    const response = await signInWithPopup(auth, provider);
-    const user = response.user;
+    return () => clearInterval(interval);
+  }, [timer]);
 
-    const name = user.displayName;
-    const email = user.email;
+  const handleLogin = async (e) => {
+    setLoading(true);
+    e.preventDefault();
+    try {
+      await axios.post(
+        serverUrl + "/api/auth/login",
+        { email, password },
+        { withCredentials: true }
+      );
+      setLoading(false);
+      await getCurrentUser();
+      navigate("/");
+      toast.success("User Login Successful");
+    } catch (error) {
+      setLoading(false);
+      console.log(error);
+      toast.error(error.response?.data?.message || "User Login Failed");
+    }
+  };
 
-    const result = await axios.post(
-      serverUrl + "/api/auth/googlelogin",
-      { name, email },
-      { withCredentials: true }
-    );
+  const handleLoginWithOtpRequest = async (e) => {
+    setLoading(true);
+    e.preventDefault();
+    try {
+      let result = await axios.post(
+        serverUrl + "/api/auth/login-with-otp",
+        { email },
+        { withCredentials: true }
+      );
+      setLoading(false);
+      if (result.data?.otpSent) {
+        setMode("otp");
+        setTimer(30);
+        toast.success("OTP sent to your email");
+      }
+    } catch (error) {
+      setLoading(false);
+      console.log(error);
+      toast.error(error.response?.data?.message || "Login OTP Request Failed");
+    }
+  };
 
-    console.log("Backend Response:", result.data);
+  const handleVerifyOtp = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await axios.post(
+        serverUrl + "/api/auth/verify-otp",
+        { email, otp },
+        { withCredentials: true }
+      );
+      setLoading(false);
+      await getCurrentUser();
+      navigate("/");
+      toast.success("User Login Successful");
+    } catch (error) {
+      setLoading(false);
+      console.log(error);
+      toast.error(error.response?.data?.message || "OTP Verification Failed");
+    }
+  };
 
-    await getCurrentUser();
-    toast.success("Google Login Successful");
-    navigate("/");
-  } catch (error) {
-    console.log("Google Login error:", error.response?.data || error.message);
-    toast.error(error.response?.data?.message || "Google Login Failed");
-  }
-};
+  const handleResendOtp = async () => {
+    try {
+      setTimer(30);
+      await axios.post(serverUrl + "/api/auth/resend-otp", { email });
+      toast.success("OTP Resent successfully");
+    } catch (error) {
+      console.log(error);
+      toast.error(error.response?.data?.message || "Resend OTP Failed");
+    }
+  };
+
+  const handleForgotPassword = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await axios.post(serverUrl + "/api/auth/forgot-password", { email });
+      setLoading(false);
+      setMode("reset");
+      setTimer(30);
+      toast.success("Reset OTP sent to your email");
+    } catch (error) {
+      setLoading(false);
+      console.log(error);
+      toast.error(error.response?.data?.message || "Password Reset Request Failed");
+    }
+  };
+
+  const handleResetPassword = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await axios.post(serverUrl + "/api/auth/reset-password", {
+        email,
+        otp,
+        newPassword,
+      });
+      setLoading(false);
+      setMode("login");
+      setOtp("");
+      setNewPassword("");
+      toast.success("Password reset successfully. You can now login.");
+    } catch (error) {
+      setLoading(false);
+      console.log(error);
+      toast.error(error.response?.data?.message || "Password Reset Failed");
+    }
+  };
+
+  const googlelogin = async (e) => {
+    e.preventDefault();
+    if (!auth || !provider) {
+      toast.error("Google Login is not configured (missing VITE_FIREBASE_APIKEY in .env)");
+      return;
+    }
+    try {
+      const response = await signInWithPopup(auth, provider);
+      const user = response.user;
+
+      const name = user.displayName;
+      const emailVal = user.email;
+
+      const result = await axios.post(
+        serverUrl + "/api/auth/googlelogin",
+        { name, email: emailVal },
+        { withCredentials: true }
+      );
+
+      console.log("Backend Response:", result.data);
+
+      await getCurrentUser();
+      toast.success("Google Login Successful");
+      navigate("/");
+    } catch (error) {
+      console.log("Google Login error:", error.response?.data || error.message);
+      toast.error(error.response?.data?.message || error.message || "Google Login Failed");
+    }
+  };
 
   return (
-    <div className='w-[100vw] h-[100vh] bg-gradient-to-l from-[#141414] to-[#0c2025] text-[white] flex flex-col items-center justify-start'>
-    <div className='w-[100%] h-[80px] flex items-center justify-start px-[30px] gap-[10px] cursor-pointer' onClick={()=>navigate("/")}>
-    <img className='w-[40px]' src={Logo} alt="" />
-    <h1 className='text-[22px] font-sans '>OneCart</h1>
-    </div>
+    <div className="w-[100vw] h-[100vh] bg-[#f7f8fa] text-gray-800 flex flex-col items-center justify-start pt-6">
+      <div
+        className="w-[100%] h-[60px] flex items-center justify-start px-[30px] gap-[10px] cursor-pointer"
+        onClick={() => navigate("/")}
+      >
+        <img className="w-[32px] h-[32px]" src={Logo} alt="Logo" />
+        <h1 className="text-[22px] font-sans font-extrabold text-[#1c2a30]">OneCart</h1>
+      </div>
 
-    <div className='w-[100%] h-[100px] flex items-center justify-center flex-col gap-[10px]'>
-        <span className='text-[25px] font-semibold'>Login Page</span>
-        <span className='text-[16px]'>Welcome to OneCart, Place your order</span>
+      <div className="w-[100%] h-[80px] flex items-center justify-center flex-col gap-[5px] mt-4">
+        <span className="text-[24px] font-extrabold text-gray-900">
+          {mode === "forgot" || mode === "reset" ? "Reset Password" : "Login to OneCart"}
+        </span>
+        <span className="text-[14px] text-gray-500 font-medium">
+          {mode === "login" && "Welcome to OneCart, Place your order"}
+          {mode === "otp-request" && "Enter your email to receive a Login OTP"}
+          {mode === "otp" && "Enter the verification code sent to your email"}
+          {mode === "forgot" && "Enter your email to receive a password reset OTP"}
+          {mode === "reset" && "Enter the reset code and choose a new password"}
+        </span>
+      </div>
 
-    </div>
-    <div className='max-w-[600px] w-[90%] h-[500px] bg-[#00000025] border-[1px] border-[#96969635] backdrop:blur-2xl rounded-lg shadow-lg flex items-center justify-center '>
-        <form action="" onSubmit={handleLogin} className='w-[90%] h-[90%] flex flex-col items-center justify-start gap-[20px]'>
-            <div className='w-[90%] h-[50px] bg-[#42656cae] rounded-lg flex items-center justify-center gap-[10px] py-[20px] cursor-pointer' onClick={googlelogin}>
-                <img src={google} alt="" className='w-[20px]'/> Login account with Google
+      <div className="max-w-[480px] w-[90%] bg-white border border-gray-200 shadow-md rounded-2xl flex items-center justify-center py-8 mt-2">
+        {mode === "login" && (
+          <form
+            onSubmit={handleLogin}
+            className="w-[90%] flex flex-col items-center justify-start gap-[20px]"
+          >
+            <button
+              type="button"
+              className="w-[100%] h-[50px] bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 rounded-xl flex items-center justify-center gap-[10px] py-[10px] cursor-pointer font-bold transition shadow-sm"
+              onClick={googlelogin}
+            >
+              <img src={google} alt="" className="w-[18px]" /> Login account with Google
+            </button>
+            <div className="w-[100%] flex items-center justify-center gap-[10px] text-[13px] text-gray-400 font-bold">
+              <div className="w-[40%] h-[1px] bg-gray-200"></div> OR{" "}
+              <div className="w-[40%] h-[1px] bg-gray-200"></div>
             </div>
-            <div className='w-[100%] h-[20px] flex items-center justify-center gap-[10px]'>
-             <div className='w-[40%] h-[1px] bg-[#96969635]'></div> OR <div className='w-[40%] h-[1px] bg-[#96969635]'></div>
+            <div className="w-[100%] flex flex-col items-center justify-center gap-[15px] relative">
+              <input
+                type="email"
+                className="w-[100%] h-[50px] border border-gray-300 rounded-xl bg-white text-gray-800 placeholder-gray-400 px-[20px] font-semibold focus:border-[#0f62fe] focus:outline-none focus:ring-1 focus:ring-[#0f62fe] shadow-sm"
+                placeholder="Email"
+                required
+                onChange={(e) => setEmail(e.target.value)}
+                value={email}
+              />
+              <div className="w-[100%] relative">
+                <input
+                  type={show ? "text" : "password"}
+                  className="w-[100%] h-[50px] border border-gray-300 rounded-xl bg-white text-gray-800 placeholder-gray-400 px-[20px] font-semibold focus:border-[#0f62fe] focus:outline-none focus:ring-1 focus:ring-[#0f62fe] shadow-sm"
+                  placeholder="Password"
+                  required
+                  onChange={(e) => setPassword(e.target.value)}
+                  value={password}
+                />
+                {!show && (
+                  <IoEyeOutline
+                    className="w-[18px] h-[18px] text-gray-400 cursor-pointer absolute right-[5%] top-[16px]"
+                    onClick={() => setShow((prev) => !prev)}
+                  />
+                )}
+                {show && (
+                  <IoEye
+                    className="w-[18px] h-[18px] text-gray-400 cursor-pointer absolute right-[5%] top-[16px]"
+                    onClick={() => setShow((prev) => !prev)}
+                  />
+                )}
+              </div>
+              <div className="w-[100%] flex justify-between px-[5px] text-[13px]">
+                <span
+                  onClick={() => setMode("otp-request")}
+                  className="text-[#0f62fe] font-bold cursor-pointer hover:underline"
+                >
+                  Login with OTP
+                </span>
+                <span
+                  onClick={() => setMode("forgot")}
+                  className="text-[#0f62fe] font-bold cursor-pointer hover:underline"
+                >
+                  Forgot Password?
+                </span>
+              </div>
+              <button className="w-[100%] h-[50px] bg-[#0f62fe] hover:bg-[#004ee6] text-white rounded-xl flex items-center justify-center mt-[10px] text-[16px] font-bold shadow-md shadow-blue-500/10 cursor-pointer active:scale-95 transition-all">
+                {loading ? <Loading /> : "Login"}
+              </button>
+              <p className="flex gap-[8px] text-[14px] text-gray-600 mt-2">
+                Don't have an account?{" "}
+                <span
+                  className="text-[#0f62fe] font-bold cursor-pointer hover:underline"
+                  onClick={() => navigate("/signup")}
+                >
+                  Create One
+                </span>
+              </p>
             </div>
-            <div className='w-[90%] h-[400px] flex flex-col items-center justify-center gap-[15px]  relative'>
-              
-                 <input type="text" className='w-[100%] h-[50px] border-[2px] border-[#96969635] backdrop:blur-sm rounded-lg shadow-lg bg-transparent placeholder-[#ffffffc7] px-[20px] font-semibold' placeholder='Email' required  onChange={(e)=>setEmail(e.target.value)} value={email}/>
-                  <input type={show?"text":"password"} className='w-[100%] h-[50px] border-[2px] border-[#96969635] backdrop:blur-sm rounded-lg shadow-lg bg-transparent placeholder-[#ffffffc7] px-[20px] font-semibold' placeholder='Password' required onChange={(e)=>setPassword(e.target.value)} value={password}/>
-                  {!show && <IoEyeOutline className='w-[20px] h-[20px] cursor-pointer absolute right-[5%] bottom-[57%]' onClick={()=>setShow(prev => !prev)}/>}
-                  {show && <IoEye className='w-[20px] h-[20px] cursor-pointer absolute right-[5%] bottom-[57%]' onClick={()=>setShow(prev => !prev)}/>}
-                  <button className='w-[100%] h-[50px] bg-[#6060f5] rounded-lg flex items-center justify-center mt-[20px] text-[17px] font-semibold'>{loading? <Loading/> : "Login"}</button>
-                  <p className='flex  gap-[10px]'>You haven't any account? <span className='text-[#5555f6cf] text-[17px] font-semibold cursor-pointer' onClick={()=>navigate("/signup")}>Create New Account</span></p>
+          </form>
+        )}
+
+        {mode === "otp-request" && (
+          <form
+            onSubmit={handleLoginWithOtpRequest}
+            className="w-[90%] flex flex-col items-center justify-center gap-[20px]"
+          >
+            <div className="w-[100%] flex flex-col items-center justify-center gap-[20px] relative">
+              <h2 className="text-[18px] font-bold text-gray-800">Login with OTP</h2>
+              <p className="text-[13px] text-gray-500 text-center leading-relaxed">
+                Enter your registered email to receive a secure login OTP.
+              </p>
+              <input
+                type="email"
+                className="w-[100%] h-[50px] border border-gray-300 rounded-xl bg-white text-gray-800 placeholder-gray-400 px-[20px] font-semibold focus:border-[#0f62fe] focus:outline-none focus:ring-1 focus:ring-[#0f62fe] shadow-sm"
+                placeholder="Email"
+                required
+                onChange={(e) => setEmail(e.target.value)}
+                value={email}
+              />
+              <button className="w-[100%] h-[50px] bg-[#0f62fe] hover:bg-[#004ee6] text-white rounded-xl flex items-center justify-center mt-[5px] text-[16px] font-bold shadow-md shadow-blue-500/10 cursor-pointer active:scale-95 transition-all">
+                {loading ? <Loading /> : "Send Login OTP"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode("login")}
+                className="text-[13px] text-[#0f62fe] font-bold hover:underline cursor-pointer mt-1"
+              >
+                Login with Password instead
+              </button>
             </div>
-        </form>
+          </form>
+        )}
+
+        {mode === "otp" && (
+          <form
+            onSubmit={handleVerifyOtp}
+            className="w-[90%] flex flex-col items-center justify-center gap-[20px]"
+          >
+            <div className="w-[100%] flex flex-col items-center justify-center gap-[20px] relative">
+              <h2 className="text-[18px] font-bold text-gray-800">Verify OTP</h2>
+              <p className="text-[13px] text-gray-500 text-center leading-relaxed">
+                We've sent a 6-digit verification code to <br />
+                <b className="text-gray-700">{email}</b>
+              </p>
+              <input
+                type="text"
+                maxLength={6}
+                className="w-[100%] h-[50px] border border-gray-300 rounded-xl bg-white text-center tracking-[10px] text-[20px] font-bold focus:border-[#0f62fe] focus:outline-none focus:ring-1 focus:ring-[#0f62fe] shadow-sm"
+                placeholder="000000"
+                required
+                onChange={(e) => setOtp(e.target.value)}
+                value={otp}
+              />
+              <button className="w-[100%] h-[50px] bg-[#0f62fe] hover:bg-[#004ee6] text-white rounded-xl flex items-center justify-center mt-[5px] text-[16px] font-bold shadow-md shadow-blue-500/10 cursor-pointer active:scale-95 transition-all">
+                {loading ? <Loading /> : "Verify & Login"}
+              </button>
+
+              <div className="flex items-center justify-between w-[100%] mt-2 px-[5px]">
+                <button
+                  type="button"
+                  onClick={() => setMode("login")}
+                  className="text-[13px] text-gray-400 hover:text-gray-600 cursor-pointer font-semibold"
+                >
+                  &larr; Back to login
+                </button>
+                {timer > 0 ? (
+                  <span className="text-[13px] text-gray-400 font-semibold">Resend in {timer}s</span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleResendOtp}
+                    className="text-[13px] text-[#0f62fe] hover:text-[#004ee6] font-bold cursor-pointer"
+                  >
+                    Resend OTP
+                  </button>
+                )}
+              </div>
+            </div>
+          </form>
+        )}
+
+        {mode === "forgot" && (
+          <form
+            onSubmit={handleForgotPassword}
+            className="w-[90%] flex flex-col items-center justify-center gap-[20px]"
+          >
+            <div className="w-[100%] flex flex-col items-center justify-center gap-[20px] relative">
+              <h2 className="text-[18px] font-bold text-gray-800">Forgot Password</h2>
+              <p className="text-[13px] text-gray-500 text-center leading-relaxed">
+                Enter your registered email to request a reset code.
+              </p>
+              <input
+                type="email"
+                className="w-[100%] h-[50px] border border-gray-300 rounded-xl bg-white text-gray-800 placeholder-gray-400 px-[20px] font-semibold focus:border-[#0f62fe] focus:outline-none focus:ring-1 focus:ring-[#0f62fe] shadow-sm"
+                placeholder="Email"
+                required
+                onChange={(e) => setEmail(e.target.value)}
+                value={email}
+              />
+              <button className="w-[100%] h-[50px] bg-[#0f62fe] hover:bg-[#004ee6] text-white rounded-xl flex items-center justify-center mt-[5px] text-[16px] font-bold shadow-md shadow-blue-500/10 cursor-pointer active:scale-95 transition-all">
+                {loading ? <Loading /> : "Send Reset Code"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode("login")}
+                className="text-[13px] text-gray-400 hover:text-gray-650 cursor-pointer font-semibold mt-1"
+              >
+                &larr; Back to Login
+              </button>
+            </div>
+          </form>
+        )}
+
+        {mode === "reset" && (
+          <form
+            onSubmit={handleResetPassword}
+            className="w-[90%] flex flex-col items-center justify-center gap-[20px]"
+          >
+            <div className="w-[100%] flex flex-col items-center justify-center gap-[15px] relative">
+              <h2 className="text-[18px] font-bold text-gray-800">Enter New Password</h2>
+              <p className="text-[13px] text-gray-500 text-center leading-relaxed">
+                Enter the code sent to <b className="text-gray-700">{email}</b> and set your new password.
+              </p>
+              <input
+                type="text"
+                maxLength={6}
+                className="w-[100%] h-[50px] border border-gray-300 rounded-xl bg-white text-center tracking-[10px] text-[20px] font-bold focus:border-[#0f62fe] focus:outline-none focus:ring-1 focus:ring-[#0f62fe] shadow-sm"
+                placeholder="000000"
+                required
+                onChange={(e) => setOtp(e.target.value)}
+                value={otp}
+              />
+              <div className="w-[100%] relative">
+                <input
+                  type={showNew ? "text" : "password"}
+                  className="w-[100%] h-[50px] border border-gray-300 rounded-xl bg-white text-gray-800 placeholder-gray-400 px-[20px] font-semibold focus:border-[#0f62fe] focus:outline-none focus:ring-1 focus:ring-[#0f62fe] shadow-sm"
+                  placeholder="New Password"
+                  required
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  value={newPassword}
+                />
+                {!showNew && (
+                  <IoEyeOutline
+                    className="w-[18px] h-[18px] text-gray-400 cursor-pointer absolute right-[5%] top-[16px]"
+                    onClick={() => setShowNew((prev) => !prev)}
+                  />
+                )}
+                {showNew && (
+                  <IoEye
+                    className="w-[18px] h-[18px] text-gray-400 cursor-pointer absolute right-[5%] top-[16px]"
+                    onClick={() => setShowNew((prev) => !prev)}
+                  />
+                )}
+              </div>
+              <button className="w-[100%] h-[50px] bg-[#0f62fe] hover:bg-[#004ee6] text-white rounded-xl flex items-center justify-center mt-[5px] text-[16px] font-bold shadow-md shadow-blue-500/10 cursor-pointer active:scale-95 transition-all">
+                {loading ? <Loading /> : "Update Password"}
+              </button>
+              <div className="flex items-center justify-between w-[100%] mt-2 px-[5px]">
+                <button
+                  type="button"
+                  onClick={() => setMode("login")}
+                  className="text-[13px] text-gray-400 hover:text-gray-650 cursor-pointer font-semibold"
+                >
+                  &larr; Back to Login
+                </button>
+                {timer > 0 ? (
+                  <span className="text-[13px] text-gray-400 font-semibold">Resend in {timer}s</span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleForgotPassword}
+                    className="text-[13px] text-[#0f62fe] hover:text-[#004ee6] font-bold cursor-pointer"
+                  >
+                    Resend Code
+                  </button>
+                )}
+              </div>
+            </div>
+          </form>
+        )}
+      </div>
     </div>
-    </div>
-  )
+  );
 }
 
-export default Login
+export default Login;

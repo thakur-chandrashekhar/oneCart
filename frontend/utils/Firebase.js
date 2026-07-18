@@ -17,13 +17,23 @@ const firebaseConfig = {
   measurementId: "G-J8LNZ7KW4B"
 };
 
-// Initialize Firebase
+let auth = null;
+let provider = null;
 
+console.log("Firebase API Key initialized:", import.meta.env.VITE_FIREBASE_APIKEY);
 
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app)
-const provider = new GoogleAuthProvider()
+if (firebaseConfig.apiKey) {
+  try {
+    const app = initializeApp(firebaseConfig);
+    auth = getAuth(app);
+    provider = new GoogleAuthProvider();
+  } catch (error) {
+    console.error("Firebase initialization failed:", error);
+  }
+} else {
+  console.warn("VITE_FIREBASE_APIKEY is not set. Google Auth is disabled.");
+}
 
+export { auth, provider };
 
-export {auth , provider,}
 

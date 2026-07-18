@@ -6,10 +6,10 @@ export const addProduct = async (req,res) => {
     try {
         let {name,description,price,category,subCategory,sizes,bestseller} = req.body
 
-        let image1 = await uploadOnCloudinary(req.files.image1[0].path)
-        let image2 = await uploadOnCloudinary(req.files.image2[0].path)
-        let image3 = await uploadOnCloudinary(req.files.image3[0].path)
-        let image4 = await uploadOnCloudinary(req.files.image4[0].path)
+        let image1 = req.files && req.files.image1 && req.files.image1[0] ? await uploadOnCloudinary(req.files.image1[0].path) : "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='400'><rect width='300' height='400' fill='%232a2a2a'/><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='20' fill='%23ffffff'>No Image 1</text></svg>";
+        let image2 = req.files && req.files.image2 && req.files.image2[0] ? await uploadOnCloudinary(req.files.image2[0].path) : "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='400'><rect width='300' height='400' fill='%232a2a2a'/><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='20' fill='%23ffffff'>No Image 2</text></svg>";
+        let image3 = req.files && req.files.image3 && req.files.image3[0] ? await uploadOnCloudinary(req.files.image3[0].path) : "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='400'><rect width='300' height='400' fill='%232a2a2a'/><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='20' fill='%23ffffff'>No Image 3</text></svg>";
+        let image4 = req.files && req.files.image4 && req.files.image4[0] ? await uploadOnCloudinary(req.files.image4[0].path) : "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='400'><rect width='300' height='400' fill='%232a2a2a'/><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='20' fill='%23ffffff'>No Image 4</text></svg>";
         
         let productData = {
             name,

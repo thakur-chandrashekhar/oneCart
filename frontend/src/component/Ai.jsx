@@ -16,14 +16,12 @@ window.speechSynthesis.speak(utterence)
   }
 
 
-  const speechRecognition=window.SpeechRecognition || window.webkitSpeechRecognition
-  const recognition = new speechRecognition()
-   if(!recognition){
-    console.log("not supported")
-  }
+  const speechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const recognition = speechRecognition ? new speechRecognition() : null;
 
-  recognition.onresult = (e)=>{
-    const transcript = e.results[0][0].transcript.trim();
+  if (recognition) {
+    recognition.onresult = (e) => {
+      const transcript = e.results[0][0].transcript.trim();
  if(transcript.toLowerCase().includes("search") && transcript.toLowerCase().includes("open") && !showSearch){
       speak("opening search")
       setShowSearch(true) 
@@ -69,16 +67,23 @@ window.speechSynthesis.speak(utterence)
     }
 
   }
-  recognition.onend=()=>{
-   setActiveAi(false)
+    recognition.onend = () => {
+      setActiveAi(false);
+    };
   }
+
   return (
-    <div className='fixed lg:bottom-[20px] md:bottom-[40px] bottom-[80px] left-[2%] ' onClick={()=>{recognition.start();
-    openingSound.play()
-    setActiveAi(true)
+    <div className='fixed lg:bottom-[20px] md:bottom-[40px] bottom-[80px] left-[2%] ' onClick={() => {
+      if (recognition) {
+        recognition.start();
+        openingSound.play();
+        setActiveAi(true);
+      } else {
+        toast.error("Speech recognition is not supported in this browser.");
+      }
     }}>
       <img src={ai} alt="" className={`w-[100px] cursor-pointer ${activeAi ? 'translate-x-[10%] translate-y-[-10%] scale-125 ' : 'translate-x-[0] translate-y-[0] scale-100'} transition-transform` } style={{
-        filter: ` ${activeAi?"drop-shadow(0px 0px 30px #00d2fc)":"drop-shadow(0px 0px 20px black)"}`
+        filter: ` ${activeAi?"drop-shadow(0px 0px 25px rgba(15,98,254,0.5))":"drop-shadow(0px 0px 12px rgba(0,0,0,0.1))"}`
       }}/>
     </div>
   )

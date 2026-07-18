@@ -17,6 +17,9 @@ import { ToastContainer } from 'react-toastify';
 import NotFound from './pages/NotFound'
 import Ai from './component/Ai'
 import { Toaster } from "react-hot-toast";
+import Compare from './pages/Compare'
+import CompareBar from './component/CompareBar'
+import Wishlist from './pages/Wishlist'
 function App() {
 let {userData} = useContext(userDataContext)
 let location = useLocation()
@@ -61,9 +64,14 @@ let location = useLocation()
         element={userData ? <PlaceOrder/> : <Navigate to="/login" state={{from: location.pathname}} /> }/>
          <Route path='/order' 
         element={userData ? <Order/> : <Navigate to="/login" state={{from: location.pathname}} /> }/>
+         <Route path='/compare' 
+        element={userData ? <Compare/> : <Navigate to="/login" state={{from: location.pathname}} /> }/>
+         <Route path='/wishlist' 
+        element={userData ? <Wishlist/> : <Navigate to="/login" state={{from: location.pathname}} /> }/>
 
         <Route path='*' element={<NotFound/>}/>
       </Routes>
+      <CompareBar/>
       <Ai/>
     </>
   )

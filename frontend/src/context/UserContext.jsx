@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react'
 import { authDataContext } from './AuthContext'
 import axios from 'axios'
+import { toast } from "react-hot-toast"
 
 export const userDataContext = createContext()
 
@@ -13,15 +14,18 @@ function UserContext({ children }) {
   const getCurrentUser = async () => {
     try {
       const result = await axios.get(
-        serverUrl + "/api/user/getcurrentuser"
+        serverUrl + "/api/user/getcurrentuser",
+        { withCredentials: true }
       );
 
       setUserData(result.data);
 
     } catch (error) {
-      // ❗ sirf important error log karo
-      if (error.response?.status !== 401) {
+      // Ignore normal guest user status (400 or 401 means not logged in)
+      const status = error.response?.status;
+      if (status !== 401 && status !== 400) {
         console.log("GetUser Error:", error);
+        toast.error(`Profile Load Error: ${error.response?.data?.message || error.message} (Status: ${status || 'Network'})`);
       }
       setUserData(null);
     }

@@ -8,11 +8,15 @@ import User from "../model/userModel.js";
 
 const currency = "INR";
 
-// ✅ Razorpay instance (FIXED)
-const razorpayInstance = new Razorpay({
-  key_id: process.env.RAZORPAY_KEY_ID,
-  key_secret: process.env.RAZORPAY_KEY_SECRET,
-});
+// ✅ Razorpay instance (FIXED - Conditional to avoid crashing if env vars are missing)
+let razorpayInstance;
+if (process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) {
+  razorpayInstance = new Razorpay({
+    key_id: process.env.RAZORPAY_KEY_ID,
+    key_secret: process.env.RAZORPAY_KEY_SECRET,
+  });
+}
+
 
 // =======================
 // COD ORDER
@@ -65,6 +69,10 @@ export const placeOrderRazorpay = async (req, res) => {
       currency,
       receipt: newOrder._id.toString(),
     };
+
+    if (!razorpayInstance) {
+      return res.status(400).json({ message: "Razorpay is not configured on the server" });
+    }
 
     const razorpayOrder = await razorpayInstance.orders.create(options);
     res.status(200).json({
@@ -145,7 +153,11 @@ export const allOrders = async (req, res) => {
 export const updateStatus = async (req, res) => {
   try {
     const { orderId, status } = req.body;
-    await Order.findByIdAndUpdate(orderId, { status });
+    const updateData = { status };
+    if (status === "Delivered") {
+      updateData.payment = true;
+    }
+    await Order.findByIdAndUpdate(orderId, updateData);
     res.status(201).json({ message: "Status Updated" });
   } catch (error) {
     res.status(500).json({ message: error.message });

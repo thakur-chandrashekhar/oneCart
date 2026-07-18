@@ -1,16 +1,18 @@
 import React from 'react'
+import { useTranslation } from 'react-i18next'
 
 function NewLetterBox() {
+    const { t } = useTranslation();
     const handleSubmit = ()=>{
         e.preventDefault()
     }
   return (
-    <div className='w-[100%] h-[40vh]  bg-gradient-to-l from-[#141414] to-[#0c2025] flex items-center justify-start gap-[10px] flex-col'>
-      <p className='md:text-[30px] text-[20px] text-[#a5faf7] font-semibold px-[20px]'>Subscribe now & get 20% off</p>
-      <p className='md:text-[18px] text-[14px] text-center text-blue-100 font-semibold px-[20px]'>Subscribe now and enjoy exclusive savings, special deals, and early access to new collections.</p>
-      <form action="" onSubmit={handleSubmit} className='w-[100%] h-[30%] md:h-[50%] flex items-center justify-center mt-[20px] gap-[20px] px-[20px]'>
-        <input type="text" placeholder='Enter Your Email' className='placeholder:text-[black] bg-slate-300 w-[600px] max-w-[60%] h-[40px]  px-[20px] rounded-lg shadow-sm shadow-black' required />
-        <button type='submit' className='text-[15px] md:text-[16px] px-[10px] md:px-[30px] py-[12px] md:py-[10px]  hover:bg-slate-500 cursor-pointer bg-[#2e3030c9]  text-white flex items-center justify-center gap-[20px]  border-[1px] border-[#80808049]  rounded-lg shadow-sm shadow-black'>Subscribe</button>
+    <div className='w-[100%] py-[60px] bg-[#edf6ec]/40 dark:bg-[#0c0d0e]/30 border-t border-gray-200/50 dark:border-gray-800/50 flex items-center justify-center gap-[12px] flex-col'>
+      <p className='md:text-[28px] text-[20px] text-gray-800 dark:text-gray-200 font-extrabold px-[20px] text-center'>{t('newsletter.title')}</p>
+      <p className='md:text-[15px] text-[13px] text-center text-gray-500 dark:text-gray-400 font-medium px-[20px] max-w-[600px]'>{t('newsletter.desc')}</p>
+      <form action="" onSubmit={handleSubmit} className='w-[100%] flex items-center justify-center mt-[15px] gap-[12px] px-[20px]'>
+        <input type="email" placeholder={t('newsletter.placeholder')} className='placeholder:text-gray-400 bg-white dark:bg-[#151719] border border-gray-300 dark:border-gray-800 w-[450px] max-w-[65%] h-[45px] px-[20px] rounded-xl focus:border-[#0f62fe] focus:outline-none shadow-sm text-gray-800 dark:text-gray-200' required />
+        <button type='submit' className='text-[14px] md:text-[15px] px-[20px] md:px-[30px] h-[45px] hover:bg-[#004ee6] cursor-pointer bg-[#0f62fe] text-white flex items-center justify-center font-bold rounded-xl shadow-sm transition-colors duration-200'>{t('newsletter.button')}</button>
       </form>
     </div>
   )

@@ -16,6 +16,22 @@ const userSchema = new mongoose.Schema({
     cartData:{
         type:Object,
         default:{}
+    },
+    otp: {
+        type: String,
+        default: null
+    },
+    otpExpiresAt: {
+        type: Date,
+        default: null
+    },
+    addresses: {
+        type: Array,
+        default: []
+    },
+    isVerified: {
+        type: Boolean,
+        default: false
     }
 },{timestamps:true , minimize:false})
 

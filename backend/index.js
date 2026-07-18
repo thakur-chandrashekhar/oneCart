@@ -1,5 +1,7 @@
 import express from "express";
 import dotenv from "dotenv";
+dotenv.config();
+
 import connectDb from "./config/db.js";
 import cookieParser from "cookie-parser";
 import cors from "cors";
@@ -11,20 +13,23 @@ import productRoutes from "./routes/productRoutes.js";
 import cartRoutes from "./routes/cartRoutes.js";
 import orderRoutes from "./routes/orderRoutes.js";
 
-dotenv.config();
-
 const app = express();
 const PORT = process.env.PORT || 4000;
 
 // ✅ Middlewares
 app.use(express.json());
 app.use(cookieParser());
+app.use("/public", express.static("public"));
 
 app.use(
   cors({
     origin: [
       "https://onecart-frontend-jesr.onrender.com",
       "https://onecart-admin-tbxf.onrender.com",
+      "http://localhost:5173",
+      "http://127.0.0.1:5173",
+      "http://localhost:5174",
+      "http://127.0.0.1:5174",
     ],
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
@@ -74,4 +79,5 @@ const startServer = async () => {
 
 startServer();
 
-export default app;
+export default app; // restarted
+
