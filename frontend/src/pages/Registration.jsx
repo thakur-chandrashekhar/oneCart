@@ -107,7 +107,11 @@ function Registration() {
 
         } catch (error) {
             console.log(error)
-            toast.error(error.response?.data?.message || error.message || "User Registration Failed")
+            if (error.code === "auth/popup-blocked" || error.message?.includes("popup")) {
+                toast.error("Popup blocked! Please allow popups for this site in your browser settings.");
+            } else {
+                toast.error(error.response?.data?.message || error.message || "User Registration Failed")
+            }
         }
         
     }
