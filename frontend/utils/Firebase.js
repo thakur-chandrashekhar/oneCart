@@ -7,7 +7,7 @@ import { initializeApp } from "firebase/app";
 // Your web app's Firebase configuration
 // For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
-  apiKey:import.meta.env.VITE_FIREBASE_APIKEY,
+  apiKey: import.meta.env.VITE_FIREBASE_APIKEY || "AIzaSyBSPJnWhfUtmFnKFxQohLLFOaOaa-05_24",
   authDomain: "loginonecart-7ddbb.firebaseapp.com",
   projectId: "loginonecart-7ddbb",
   storageBucket: "loginonecart-7ddbb.firebasestorage.app",
@@ -19,9 +19,10 @@ const firebaseConfig = {
 let auth = null;
 let provider = null;
 
-console.log("Firebase API Key initialized:", import.meta.env.VITE_FIREBASE_APIKEY);
+const activeApiKey = firebaseConfig.apiKey;
+console.log("Firebase API Key initialized:", activeApiKey);
 
-if (firebaseConfig.apiKey) {
+if (activeApiKey) {
   try {
     const app = initializeApp(firebaseConfig);
     auth = getAuth(app);

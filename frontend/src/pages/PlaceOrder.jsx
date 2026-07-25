@@ -59,7 +59,7 @@ function PlaceOrder() {
       return;
     }
 
-    const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+    const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "AIzaSyDII9oWJeaxIv353SrStjM2LWGZCJIeIgs";
     if (!apiKey) {
       console.warn("VITE_GOOGLE_MAPS_API_KEY is not defined in environment.");
       return;
@@ -228,7 +228,7 @@ function PlaceOrder() {
 
   const initPay = (order) => {
     const options = {
-      key: import.meta.env.VITE_RAZORPAY_KEY_ID,
+      key: import.meta.env.VITE_RAZORPAY_KEY_ID || "rzp_live_TE8pqettUiCBS2",
       amount: order.amount,
       currency: order.currency,
       name: "OneCart",
