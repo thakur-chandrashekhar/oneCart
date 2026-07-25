@@ -26,7 +26,6 @@ app.use(
     origin: [
       "https://onecart-frontend-jesr.onrender.com",
       "https://onecart-admin-tbxf.onrender.com",
-      "https://onecart-icyp.onrender.com",
       "http://localhost:5173",
       "http://127.0.0.1:5173",
       "http://localhost:5174",
