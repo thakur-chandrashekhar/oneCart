@@ -9,16 +9,13 @@ import { useNavigate } from 'react-router-dom';
 import { IoMdHome } from "react-icons/io";
 import { HiOutlineCollection } from "react-icons/hi";
 import { MdContacts } from "react-icons/md";
-import axios from 'axios';
-import { authDataContext } from '../context/AuthContext';
 import { shopDataContext } from '../context/ShopContext';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-hot-toast';
 
 function Nav() {
     const { t, i18n } = useTranslation();
-    let {getCurrentUser , userData} = useContext(userDataContext)
-    let {serverUrl} = useContext(authDataContext)
+    let {userData} = useContext(userDataContext)
     let {showSearch,setShowSearch,search,setSearch,getCartCount,wishlist} = useContext(shopDataContext)
     let [showProfile,setShowProfile] = useState(false)
     let navigate = useNavigate()

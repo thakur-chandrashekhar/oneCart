@@ -13,7 +13,7 @@ function Login() {
   let [email,setEmail] = useState("")
   let [password,setPassword] = useState("")
   let {serverUrl} = useContext(authDataContext)
-  let {adminData , getAdmin} = useContext(adminDataContext)
+  let { getAdmin } = useContext(adminDataContext)
   let navigate = useNavigate()
   const [loading,setLoading] = useState(false)
 

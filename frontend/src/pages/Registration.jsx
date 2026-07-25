@@ -20,7 +20,7 @@ function Registration() {
     let [name,setName] = useState("")
     let [email,setEmail] = useState("")
     let [password,setPassword] = useState("")
-    let {userdata , getCurrentUser} = useContext(userDataContext)
+    let { getCurrentUser } = useContext(userDataContext)
     let [loading,setLoading] = useState(false)
 
     const [otpSent, setOtpSent] = useState(false)
@@ -63,7 +63,7 @@ function Registration() {
         e.preventDefault()
         setLoading(true)
         try {
-            let result = await axios.post(serverUrl + '/api/auth/verify-otp',{
+            await axios.post(serverUrl + '/api/auth/verify-otp',{
                 email, otp
             },{withCredentials:true})
             setLoading(false)

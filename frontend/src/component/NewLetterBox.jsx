@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 function NewLetterBox() {
     const { t } = useTranslation();
-    const handleSubmit = ()=>{
+    const handleSubmit = (e)=>{
         e.preventDefault()
     }
   return (
