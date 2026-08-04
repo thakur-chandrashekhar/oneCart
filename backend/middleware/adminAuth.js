@@ -13,7 +13,8 @@ const adminAuth = async (req,res,next) => {
         return res.status(400).json({message:"Not Authorized Login Again"})
     }
     
-    let verifyToken =  jwt.verify(token,process.env.JWT_SECRET)
+    const secret = process.env.JWT_SECRET || "fallback_super_secret_key_for_onecart_change_in_production";
+    let verifyToken =  jwt.verify(token, secret)
 
     if(!verifyToken){
          return res.status(400).json({message:"Not Authorized Login Again, Invalid token"})

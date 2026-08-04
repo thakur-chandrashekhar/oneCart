@@ -13,7 +13,8 @@ const isAuth = async (req,res,next) => {
         if(!token){
             return res.status(401).json({message:"user does not have token"})
         }
-        let verifyToken = jwt.verify(token,process.env.JWT_SECRET)
+        const secret = process.env.JWT_SECRET || "fallback_super_secret_key_for_onecart_change_in_production";
+        let verifyToken = jwt.verify(token, secret)
 
         if(!verifyToken){
             return res.status(401).json({message:"user does not have a valid token"})

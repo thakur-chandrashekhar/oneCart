@@ -1,22 +1,23 @@
 import jwt from "jsonwebtoken"
 
-export const genToken = async (userId) => {
+export const genToken = (userId) => {
    try {
-    let token = await jwt.sign({userId} , process.env.JWT_SECRET , {expiresIn:"7d"})
-    return token
+     const secret = process.env.JWT_SECRET || "fallback_super_secret_key_for_onecart_change_in_production";
+     let token = jwt.sign({userId} , secret , {expiresIn:"7d"})
+     return token
    } catch (error) {
-     console.log("token error")
+     console.log("token signing error:", error);
+     throw error;
    }
-
-    
 }
-export const genToken1 = async (email) => {
-   try {
-    let token = await jwt.sign({email} , process.env.JWT_SECRET , {expiresIn:"7d"})
-    return token
-   } catch (error) {
-     console.log("token error")
-   }
 
-    
+export const genToken1 = (email) => {
+   try {
+     const secret = process.env.JWT_SECRET || "fallback_super_secret_key_for_onecart_change_in_production";
+     let token = jwt.sign({email} , secret , {expiresIn:"7d"})
+     return token
+   } catch (error) {
+     console.log("token signing error:", error);
+     throw error;
+   }
 }
