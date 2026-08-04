@@ -23,6 +23,9 @@ function Login() {
     try {
       const result = await axios.post(serverUrl + '/api/auth/adminlogin',{email , password} , {withCredentials:true})
       console.log(result.data)
+      if (result.data) {
+        localStorage.setItem("token", result.data);
+      }
       toast.success("AdminLogin Successfully")
       getAdmin()
       navigate("/")

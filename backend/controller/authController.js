@@ -114,7 +114,7 @@ export const login = async (req, res) => {
     sendToken(req, res, token);
 
     user.password = undefined;
-    return res.status(200).json(user);
+    return res.status(200).json({ user, token });
 
   } catch (error) {
     console.log("login error", error);
@@ -204,7 +204,7 @@ export const verifyOtp = async (req, res) => {
     }
 
     user.password = undefined;
-    return res.status(200).json(user);
+    return res.status(200).json({ user, token });
 
   } catch (error) {
     console.log("verifyOtp error", error);
@@ -294,7 +294,7 @@ export const googleLogin = async (req, res) => {
     }
 
     user.password = undefined;
-    return res.status(200).json(user);
+    return res.status(200).json({ user, token });
 
   } catch (error) {
     console.log("googleLogin error:", error);

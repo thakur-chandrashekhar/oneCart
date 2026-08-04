@@ -40,11 +40,14 @@ function Login() {
     setLoading(true);
     e.preventDefault();
     try {
-      await axios.post(
+      const response = await axios.post(
         serverUrl + "/api/auth/login",
         { email, password },
         { withCredentials: true }
       );
+      if (response.data && response.data.token) {
+        localStorage.setItem("token", response.data.token);
+      }
       setLoading(false);
       await getCurrentUser();
       navigate("/");
@@ -82,11 +85,14 @@ function Login() {
     e.preventDefault();
     setLoading(true);
     try {
-      await axios.post(
+      const response = await axios.post(
         serverUrl + "/api/auth/verify-otp",
         { email, otp },
         { withCredentials: true }
       );
+      if (response.data && response.data.token) {
+        localStorage.setItem("token", response.data.token);
+      }
       setLoading(false);
       await getCurrentUser();
       navigate("/");
@@ -166,6 +172,10 @@ function Login() {
       );
 
       console.log("Backend Response:", result.data);
+
+      if (result.data && result.data.token) {
+        localStorage.setItem("token", result.data.token);
+      }
 
       await getCurrentUser();
       toast.success("Google Login Successful");

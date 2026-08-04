@@ -35,6 +35,7 @@ function UserContext({ children }) {
   const logout = async () => {
     try {
       await axios.get(serverUrl + "/api/auth/logout");
+      localStorage.removeItem("token");
       setUserData(null);
     } catch (error) {
       console.log("Logout Error:", error);

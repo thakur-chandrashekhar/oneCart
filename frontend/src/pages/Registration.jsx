@@ -63,9 +63,12 @@ function Registration() {
         e.preventDefault()
         setLoading(true)
         try {
-            await axios.post(serverUrl + '/api/auth/verify-otp',{
+            const response = await axios.post(serverUrl + '/api/auth/verify-otp',{
                 email, otp
             },{withCredentials:true})
+            if (response.data && response.data.token) {
+                localStorage.setItem("token", response.data.token);
+            }
             setLoading(false)
             await getCurrentUser()
             navigate("/")
@@ -101,6 +104,9 @@ function Registration() {
 
             const result = await axios.post(serverUrl + "/api/auth/googlelogin" ,{name , email} , {withCredentials:true})
             console.log(result.data)
+            if (result.data && result.data.token) {
+                localStorage.setItem("token", result.data.token);
+            }
             await getCurrentUser()
             navigate("/")
             toast.success("User Registration Successful")
