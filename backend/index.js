@@ -27,6 +27,8 @@ app.use(
       if (!origin) return callback(null, true);
       const allowedPatterns = [
         /^https:\/\/.*\.onrender\.com$/,
+        /^https:\/\/.*\.vercel\.app$/,
+        /^https:\/\/.*\.netlify\.app$/,
         /^http:\/\/localhost:\d+$/,
         /^http:\/\/127\.0\.0\.1:\d+$/
       ];

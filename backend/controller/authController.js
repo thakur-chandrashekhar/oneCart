@@ -5,8 +5,11 @@ import { genToken, genToken1 } from "../config/token.js";
 import { sendOtpEmail, sendWelcomeEmail } from "../config/nodemailer.js";
 
 // 🔥 COMMON COOKIE FUNCTION
-const sendToken = (res, token) => {
-  const isProd = process.env.NODE_ENV === "production";
+const sendToken = (req, res, token) => {
+  const origin = req.get("origin") || "";
+  const host = req.get("host") || "";
+  const isLocal = origin.includes("localhost") || origin.includes("127.0.0.1") || host.includes("localhost") || host.includes("127.0.0.1");
+  const isProd = !isLocal;
 
   res.cookie("token", token, {
     httpOnly: true,
@@ -108,7 +111,7 @@ export const login = async (req, res) => {
     }
 
     const token = await genToken(user._id);
-    sendToken(res, token);
+    sendToken(req, res, token);
 
     user.password = undefined;
     return res.status(200).json(user);
@@ -194,7 +197,7 @@ export const verifyOtp = async (req, res) => {
 
     // Log the user in
     const token = await genToken(user._id);
-    sendToken(res, token);
+    sendToken(req, res, token);
 
     if (isNewRegistration) {
       await sendWelcomeEmail(user.email, user.name);
@@ -244,7 +247,10 @@ export const resendOtp = async (req, res) => {
 // ================= LOGOUT =================
 export const logOut = async (req, res) => {
   try {
-    const isProd = process.env.NODE_ENV === "production";
+    const origin = req.get("origin") || "";
+    const host = req.get("host") || "";
+    const isLocal = origin.includes("localhost") || origin.includes("127.0.0.1") || host.includes("localhost") || host.includes("127.0.0.1");
+    const isProd = !isLocal;
 
     res.clearCookie("token", {
       httpOnly: true,
@@ -281,7 +287,7 @@ export const googleLogin = async (req, res) => {
     }
 
     const token = await genToken(user._id);
-    sendToken(res, token);
+    sendToken(req, res, token);
 
     if (isNewUser) {
       await sendWelcomeEmail(email, name);
@@ -307,7 +313,7 @@ export const adminLogin = async (req, res) => {
       password === process.env.ADMIN_PASSWORD
     ) {
       const token = await genToken1(email);
-      sendToken(res, token);
+      sendToken(req, res, token);
 
       return res.status(200).json(token);
     }
