@@ -8,8 +8,7 @@ import { useState } from 'react';
 import { useContext } from 'react';
 import { authDataContext } from '../context/AuthContext';
 import axios from 'axios'
-import { signInWithPopup } from 'firebase/auth';
-import { auth, provider } from '../../utils/Firebase';
+import { signInWithGoogle, getGoogleAuthErrorMessage } from '../../utils/Firebase';
 import { userDataContext } from '../context/UserContext';
 import { toast } from 'react-toastify';
 import Loading from '../component/Loading';
@@ -40,11 +39,11 @@ function Registration() {
     }, [timer]);
 
     const handleSignup = async (e) => {
-        setLoading(true)
         e.preventDefault()
+        setLoading(true)
         try {
          const result = await axios.post(serverUrl + '/api/auth/registration',{
-            name,email,password
+            name: name.trim(),email: email.trim(),password
          },{withCredentials:true})
          setLoading(false)
          if (result.data?.otpSent) {
@@ -69,8 +68,12 @@ function Registration() {
             if (response.data && response.data.token) {
                 localStorage.setItem("token", response.data.token);
             }
+            const currentUser = await getCurrentUser()
             setLoading(false)
-            await getCurrentUser()
+            if (!currentUser) {
+                toast.error("Verification succeeded, but could not load user session.")
+                return
+            }
             navigate("/")
             toast.success("User Registration Successful")
         } catch (error) {
@@ -92,32 +95,28 @@ function Registration() {
     }
 
     const googleSignup = async () => {
-        if (!auth || !provider) {
-            toast.error("Google Login is not configured (missing VITE_FIREBASE_APIKEY in .env)");
-            return;
-        }
+        if (loading) return;
+        setLoading(true);
         try {
-            const response = await signInWithPopup(auth , provider)
-            let user = response.user
-            let name = user.displayName;
-            let email = user.email
+            const { name, email } = await signInWithGoogle()
 
             const result = await axios.post(serverUrl + "/api/auth/googlelogin" ,{name , email} , {withCredentials:true})
-            console.log(result.data)
             if (result.data && result.data.token) {
                 localStorage.setItem("token", result.data.token);
             }
-            await getCurrentUser()
+            const currentUser = await getCurrentUser()
+            setLoading(false)
+            if (!currentUser) {
+                toast.error("Google registration succeeded, but could not verify session.")
+                return
+            }
             navigate("/")
             toast.success("User Registration Successful")
 
         } catch (error) {
+            setLoading(false)
             console.log(error)
-            if (error.code === "auth/popup-blocked" || error.message?.includes("popup")) {
-                toast.error("Popup blocked! Please allow popups for this site in your browser settings.");
-            } else {
-                toast.error(error.response?.data?.message || error.message || "User Registration Failed")
-            }
+            toast.error(getGoogleAuthErrorMessage(error))
         }
         
     }

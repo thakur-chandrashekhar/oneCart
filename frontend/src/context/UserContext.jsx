@@ -19,15 +19,20 @@ function UserContext({ children }) {
       );
 
       setUserData(result.data);
+      return result.data;
 
     } catch (error) {
       // Ignore normal guest user status (400 or 401 means not logged in)
       const status = error.response?.status;
+      if (status === 401) {
+        localStorage.removeItem("token");
+      }
       if (status !== 401 && status !== 400) {
         console.log("GetUser Error:", error);
         toast.error(`Profile Load Error: ${error.response?.data?.message || error.message} (Status: ${status || 'Network'})`);
       }
       setUserData(null);
+      return null;
     }
   };
 

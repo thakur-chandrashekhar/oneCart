@@ -4,34 +4,42 @@ import bcrypt from "bcryptjs";
 import { genToken, genToken1 } from "../config/token.js";
 import { sendOtpEmail, sendWelcomeEmail } from "../config/nodemailer.js";
 
-// 🔥 COMMON COOKIE FUNCTION
-const sendToken = (req, res, token) => {
-  const origin = req.get("origin") || "";
-  const host = req.get("host") || "";
-  const isLocal = origin.includes("localhost") || origin.includes("127.0.0.1") || host.includes("localhost") || host.includes("127.0.0.1");
-  const isProd = !isLocal;
-
-  res.cookie("token", token, {
+// 🔥 COMMON COOKIE OPTIONS
+const getCookieOptions = (req) => {
+  const isHttps = req.secure || req.get("x-forwarded-proto") === "https";
+  return {
     httpOnly: true,
-    secure: isProd,
-    sameSite: isProd ? "none" : "lax",
-    maxAge: 7 * 24 * 60 * 60 * 1000,
+    secure: isHttps,
+    sameSite: isHttps ? "none" : "lax",
     path: "/",
+  };
+};
+
+const sendToken = (req, res, token) => {
+  res.cookie("token", token, {
+    ...getCookieOptions(req),
+    maxAge: 7 * 24 * 60 * 60 * 1000,
   });
 };
+
+const normalizeEmail = (email) => (typeof email === "string" ? email.trim().toLowerCase() : "");
 
 // ================= REGISTER =================
 export const registration = async (req, res) => {
   try {
     let { name, email, password } = req.body;
-    email = email.toLowerCase();
+    email = normalizeEmail(email);
+
+    if (!name || !email || !password) {
+      return res.status(400).json({ message: "Name, Email and Password are required" });
+    }
 
     if (!validator.isEmail(email)) {
       return res.status(400).json({ message: "Enter valid Email" });
     }
 
     if (password.length < 8) {
-      return res.status(400).json({ message: "Enter Strong Password" });
+      return res.status(400).json({ message: "Enter Strong Password (min 8 characters)" });
     }
 
     const existUser = await User.findOne({ email });
@@ -78,7 +86,7 @@ export const registration = async (req, res) => {
 export const login = async (req, res) => {
   try {
     let { email, password } = req.body;
-    if (email) email = email.toLowerCase();
+    email = normalizeEmail(email);
 
     if (!email || !password) {
       return res.status(400).json({ message: "Email and Password are required" });
@@ -95,7 +103,7 @@ export const login = async (req, res) => {
     }
 
     if (!user.password) {
-      return res.status(400).json({ message: "Login with Google" });
+      return res.status(400).json({ message: "This account uses Google Sign-In. Please login with Google or use Forgot Password to set a password." });
     }
 
     const isMatch = await bcrypt.compare(password, user.password);
@@ -126,7 +134,7 @@ export const login = async (req, res) => {
 export const loginWithOtp = async (req, res) => {
   try {
     let { email } = req.body;
-    if (email) email = email.toLowerCase();
+    email = normalizeEmail(email);
 
     if (!email) {
       return res.status(400).json({ message: "Email is required" });
@@ -163,7 +171,7 @@ export const loginWithOtp = async (req, res) => {
 export const verifyOtp = async (req, res) => {
   try {
     let { email, otp } = req.body;
-    if (email) email = email.toLowerCase();
+    email = normalizeEmail(email);
 
     if (!email || !otp) {
       return res.status(400).json({ message: "Email and OTP are required" });
@@ -200,7 +208,9 @@ export const verifyOtp = async (req, res) => {
     sendToken(req, res, token);
 
     if (isNewRegistration) {
-      await sendWelcomeEmail(user.email, user.name);
+      sendWelcomeEmail(user.email, user.name).catch((err) =>
+        console.error("Background welcome email failed:", err)
+      );
     }
 
     user.password = undefined;
@@ -216,7 +226,7 @@ export const verifyOtp = async (req, res) => {
 export const resendOtp = async (req, res) => {
   try {
     let { email } = req.body;
-    if (email) email = email.toLowerCase();
+    email = normalizeEmail(email);
 
     if (!email) {
       return res.status(400).json({ message: "Email is required" });
@@ -247,17 +257,7 @@ export const resendOtp = async (req, res) => {
 // ================= LOGOUT =================
 export const logOut = async (req, res) => {
   try {
-    const origin = req.get("origin") || "";
-    const host = req.get("host") || "";
-    const isLocal = origin.includes("localhost") || origin.includes("127.0.0.1") || host.includes("localhost") || host.includes("127.0.0.1");
-    const isProd = !isLocal;
-
-    res.clearCookie("token", {
-      httpOnly: true,
-      secure: isProd,
-      sameSite: isProd ? "none" : "lax",
-      path: "/",
-    });
+    res.clearCookie("token", getCookieOptions(req));
 
     return res.status(200).json({ message: "Logout successful" });
 
@@ -271,26 +271,32 @@ export const logOut = async (req, res) => {
 export const googleLogin = async (req, res) => {
   try {
     let { name, email } = req.body;
+    email = normalizeEmail(email);
 
-    if (!email) {
-      return res.status(400).json({ message: "Email required" });
+    if (!email || !validator.isEmail(email)) {
+      return res.status(400).json({ message: "Valid Email required" });
     }
 
-    email = email.toLowerCase();
+    const safeName = (typeof name === "string" && name.trim()) || email.split("@")[0];
 
     let user = await User.findOne({ email });
     let isNewUser = false;
 
     if (!user) {
-      user = await User.create({ name, email, isVerified: true });
+      user = await User.create({ name: safeName, email, isVerified: true });
       isNewUser = true;
+    } else if (!user.isVerified) {
+      user.isVerified = true;
+      await user.save();
     }
 
     const token = await genToken(user._id);
     sendToken(req, res, token);
 
     if (isNewUser) {
-      await sendWelcomeEmail(email, name);
+      sendWelcomeEmail(email, safeName).catch((err) =>
+        console.error("Background welcome email failed:", err)
+      );
     }
 
     user.password = undefined;
@@ -306,10 +312,11 @@ export const googleLogin = async (req, res) => {
 export const adminLogin = async (req, res) => {
   try {
     let { email, password } = req.body;
-    if (email) email = email.toLowerCase();
+    email = normalizeEmail(email);
 
     if (
-      email === process.env.ADMIN_EMAIL &&
+      process.env.ADMIN_EMAIL &&
+      email === normalizeEmail(process.env.ADMIN_EMAIL) &&
       password === process.env.ADMIN_PASSWORD
     ) {
       const token = await genToken1(email);
@@ -330,7 +337,7 @@ export const adminLogin = async (req, res) => {
 export const forgotPassword = async (req, res) => {
   try {
     let { email } = req.body;
-    if (email) email = email.toLowerCase();
+    email = normalizeEmail(email);
 
     if (!email) {
       return res.status(400).json({ message: "Email is required" });
@@ -361,7 +368,7 @@ export const forgotPassword = async (req, res) => {
 export const resetPassword = async (req, res) => {
   try {
     let { email, otp, newPassword } = req.body;
-    if (email) email = email.toLowerCase();
+    email = normalizeEmail(email);
 
     if (!email || !otp || !newPassword) {
       return res.status(400).json({ message: "All fields are required" });

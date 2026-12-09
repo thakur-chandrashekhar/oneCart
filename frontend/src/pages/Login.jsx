@@ -5,8 +5,7 @@ import google from "../assets/google.png";
 import { IoEyeOutline, IoEye } from "react-icons/io5";
 import { authDataContext } from "../context/AuthContext";
 import axios from "axios";
-import { signInWithPopup } from "firebase/auth";
-import { auth, provider } from "../../utils/Firebase";
+import { signInWithGoogle, getGoogleAuthErrorMessage } from "../../utils/Firebase";
 import { userDataContext } from "../context/UserContext";
 import Loading from "../component/Loading";
 import { toast } from "react-hot-toast";
@@ -37,25 +36,29 @@ function Login() {
   }, [timer]);
 
   const handleLogin = async (e) => {
-    setLoading(true);
     e.preventDefault();
+    setLoading(true);
     try {
       const response = await axios.post(
         serverUrl + "/api/auth/login",
-        { email, password },
+        { email: email.trim(), password },
         { withCredentials: true }
       );
       if (response.data && response.data.token) {
         localStorage.setItem("token", response.data.token);
       }
+      const currentUser = await getCurrentUser();
       setLoading(false);
-      await getCurrentUser();
+      if (!currentUser) {
+        toast.error("Login succeeded, but could not verify session. Please try again.");
+        return;
+      }
       navigate("/");
       toast.success("User Login Successful");
     } catch (error) {
       setLoading(false);
       console.log(error);
-      toast.error(error.response?.data?.message || "User Login Failed");
+      toast.error(error.response?.data?.message || error.message || "User Login Failed");
     }
   };
 
@@ -87,14 +90,18 @@ function Login() {
     try {
       const response = await axios.post(
         serverUrl + "/api/auth/verify-otp",
-        { email, otp },
+        { email: email.trim(), otp: otp.trim() },
         { withCredentials: true }
       );
       if (response.data && response.data.token) {
         localStorage.setItem("token", response.data.token);
       }
+      const currentUser = await getCurrentUser();
       setLoading(false);
-      await getCurrentUser();
+      if (!currentUser) {
+        toast.error("Verification succeeded, but could not load user session.");
+        return;
+      }
       navigate("/");
       toast.success("User Login Successful");
     } catch (error) {
@@ -154,16 +161,10 @@ function Login() {
 
   const googlelogin = async (e) => {
     e.preventDefault();
-    if (!auth || !provider) {
-      toast.error("Google Login is not configured (missing VITE_FIREBASE_APIKEY in .env)");
-      return;
-    }
+    if (loading) return;
+    setLoading(true);
     try {
-      const response = await signInWithPopup(auth, provider);
-      const user = response.user;
-
-      const name = user.displayName;
-      const emailVal = user.email;
+      const { name, email: emailVal } = await signInWithGoogle();
 
       const result = await axios.post(
         serverUrl + "/api/auth/googlelogin",
@@ -171,22 +172,22 @@ function Login() {
         { withCredentials: true }
       );
 
-      console.log("Backend Response:", result.data);
-
       if (result.data && result.data.token) {
         localStorage.setItem("token", result.data.token);
       }
 
-      await getCurrentUser();
+      const currentUser = await getCurrentUser();
+      setLoading(false);
+      if (!currentUser) {
+        toast.error("Google login succeeded, but could not verify session. Please try again.");
+        return;
+      }
       toast.success("Google Login Successful");
       navigate("/");
     } catch (error) {
-      console.log("Google Login error:", error.response?.data || error.message);
-      if (error.code === "auth/popup-blocked" || error.message?.includes("popup")) {
-        toast.error("Popup blocked! Please allow popups for this site in your browser settings.");
-      } else {
-        toast.error(error.response?.data?.message || error.message || "Google Login Failed");
-      }
+      setLoading(false);
+      console.log("Google Login error:", error.response?.data || error.code || error.message);
+      toast.error(getGoogleAuthErrorMessage(error));
     }
   };
 

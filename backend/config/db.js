@@ -9,9 +9,12 @@ const connectDb = async () => {
     }
     try {
         const url = process.env.MONGODB_URL;
+        if (!url) {
+            throw new Error("MONGODB_URL environment variable is not set");
+        }
         console.log("Connecting to MongoDB database...");
         await mongoose.connect(url, {
-            serverSelectionTimeoutMS: 2000
+            serverSelectionTimeoutMS: 5000
         });
         console.log("DB connected successfully");
     } catch (error) {

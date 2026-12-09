@@ -2,25 +2,38 @@ import nodemailer from "nodemailer";
 import dotenv from "dotenv";
 dotenv.config();
 
+const SMTP_TIMEOUT_MS = 5000;
+
 const getTransporter = async () => {
   if (process.env.SMTP_USER && process.env.SMTP_PASS) {
     return nodemailer.createTransport({
       host: process.env.SMTP_HOST || "smtp.gmail.com",
       port: parseInt(process.env.SMTP_PORT || "587"),
       secure: process.env.SMTP_PORT === "465",
+      connectionTimeout: SMTP_TIMEOUT_MS,
+      greetingTimeout: SMTP_TIMEOUT_MS,
+      socketTimeout: SMTP_TIMEOUT_MS,
       auth: {
         user: process.env.SMTP_USER,
         pass: process.env.SMTP_PASS,
       },
     });
   } else {
-    // Generate test SMTP service account from ethereal.email
+    // Generate test SMTP service account from ethereal.email with a timeout
     console.warn("SMTP credentials not configured. Generating a temporary Ethereal test account...");
-    const testAccount = await nodemailer.createTestAccount();
+    const testAccount = await Promise.race([
+      nodemailer.createTestAccount(),
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error("Ethereal test account creation timed out")), SMTP_TIMEOUT_MS)
+      ),
+    ]);
     return nodemailer.createTransport({
       host: "smtp.ethereal.email",
       port: 587,
       secure: false,
+      connectionTimeout: SMTP_TIMEOUT_MS,
+      greetingTimeout: SMTP_TIMEOUT_MS,
+      socketTimeout: SMTP_TIMEOUT_MS,
       auth: {
         user: testAccount.user,
         pass: testAccount.pass,
